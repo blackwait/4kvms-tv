@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/bg_dark">
+
+    <!-- 顶部栏 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="24dp"
+        android:background="@color/bg_card">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="🎬 4kvms"
+            android:textColor="@color/text_main"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <HorizontalScrollView
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:scrollbars="none"
+            android:layout_marginStart="16dp">
+            <LinearLayout
+                android:id="@+id/tabs"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+
+        <Button
+            android:id="@+id/btnSearch"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:text="搜索"
+            android:textColor="@color/white"
+            android:background="@drawable/selector_btn_bg"
+            android:minWidth="0dp"
+            android:focusable="true"
+            android:paddingHorizontal="20dp" />
+    </LinearLayout>
+
+    <!-- 筛选栏 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="24dp"
+        android:background="@color/bg_dark">
+        <Spinner android:id="@+id/spType" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="16dp" android:background="@drawable/selector_btn_bg" android:paddingHorizontal="8dp" android:focusable="true" />
+        <Spinner android:id="@+id/spArea" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="16dp" android:background="@drawable/selector_btn_bg" android:paddingHorizontal="8dp" android:focusable="true" />
+        <Spinner android:id="@+id/spYear" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/selector_btn_bg" android:paddingHorizontal="8dp" android:focusable="true" />
+    </LinearLayout>
+
+    <!-- 列表 -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/grid"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:padding="16dp"
+            android:clipToPadding="false" />
+
+        <ProgressBar
+            android:id="@+id/loading"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/errorView"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:visibility="gone">
+            <TextView android:id="@+id/errorText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/text_sub"
+                android:textSize="15sp" />
+            <Button android:id="@+id/btnRetry"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="重试"
+                android:layout_marginTop="12dp" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- 分页 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:orientation="horizontal"
+        android:gravity="center"
+        android:background="@color/bg_card">
+        <Button android:id="@+id/pagePrev"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:text="上一页"
+            android:textColor="@color/text_main"
+            android:background="@drawable/selector_btn_bg"
+            android:minWidth="0dp"
+            android:paddingHorizontal="20dp"
+            android:focusable="true"
+            android:layout_marginEnd="16dp" />
+        <TextView android:id="@+id/pageLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text_sub"
+            android:textSize="13sp" />
+        <Button android:id="@+id/pageNext"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:text="下一页"
+            android:textColor="@color/text_main"
+            android:background="@drawable/selector_btn_bg"
+            android:minWidth="0dp"
+            android:paddingHorizontal="20dp"
+            android:focusable="true"
+            android:layout_marginStart="16dp" />
+    </LinearLayout>
+</LinearLayout>

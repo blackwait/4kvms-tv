@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8"></head>
+<body>
+<script type="module">
+import init, { build_play_url } from './nbmovie_wasm.js';
+
+async function runSign(data) {
+    try {
+        const { dataid, playId, quality, userlink, nbst } = data;
+        // 设置 DOM shim
+        window.__nbMeta = { 'nb-st': nbst, 'nb-plt': String(Date.now()) };
+        document.getElementById = function(id) {
+            return window.__nbMeta[id] ? { content: window.__nbMeta[id] } : null;
+        };
+
+        // 初始化 wasm（只初始化一次）
+        if (!window.__wasmInited) {
+            await init('./nbmovie.wasm');
+            window.__wasmInited = true;
+            window.__buildPlayUrl = build_play_url;
+        }
+
+        const url = window.__buildPlayUrl(dataid, playId, quality, userlink);
+        Android.onResult(url);
+    } catch(e) {
+        Android.onResult('ERROR:' + e.message);
+    }
+}
+
+window.__runSign = runSign;
+</script>
+</body>
+</html>

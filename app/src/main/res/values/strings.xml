@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">4K电影</string>
+    <string name="search_hint">输入片名搜索…</string>
+    <string name="loading">加载中…</string>
+    <string name="error_load">加载失败</string>
+    <string name="retry">重试</string>
+    <string name="no_data">暂无数据</string>
+    <string name="episodes">选集</string>
+    <string name="related">相关推荐</string>
+    <string name="play">播放</string>
+    <string name="next_episode">下一集</string>
+    <string name="prev_episode">上一集</string>
+    <string name="page_prev">上一页</string>
+    <string name="page_next">下一页</string>
+</resources>

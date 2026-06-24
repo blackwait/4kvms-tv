@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 圆角背景 -->
+    <path
+        android:fillColor="#FF1565C0"
+        android:pathData="M24,8 L84,8 Q96,8 96,20 L96,88 Q96,100 84,100 L24,100 Q12,100 12,88 L12,20 Q12,8 24,8 Z" />
+
+    <!-- 渐变叠加效果用纯色模拟 -->
+    <path
+        android:fillColor="#FF1976D2"
+        android:pathData="M24,8 L84,8 Q96,8 96,20 L96,55 Q70,70 30,60 Q15,55 12,50 L12,20 Q12,8 24,8 Z" />
+
+    <!-- 影片播放三角形 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M44,38 L44,72 L72,55 Z" />
+
+    <!-- 4K 文字背景 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M58,72 m0,0 L82,72 A6,6 0 0 1 88,78 L88,88 A6,6 0 0 1 82,94 L64,94 A6,6 0 0 1 58,88 L58,72 Z" />
+
+    <!-- "4K" 文字 -->
+    <path
+        android:fillColor="#FF1565C0"
+        android:pathData="M64,78 L64,90 L66.5,90 L66.5,85 L68,85 L71,90 L73.8,90 L70.5,84.5 L73.5,78 L70.8,78 L68,83 L66.5,83 L66.5,78 Z M75,78 L75,90 L77.5,90 L77.5,85.5 L79,85.5 L80.5,90 L83,90 L81.2,84.8 Q83,84.2 83,81.8 Q83,78 80,78 Z M77.5,80 L79,80 Q80.5,80 80.5,82 Q80.5,83.5 79,83.5 L77.5,83.5 Z" />
+</vector>
