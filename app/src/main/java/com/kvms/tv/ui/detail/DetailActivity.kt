@@ -28,6 +28,8 @@ class DetailActivity : AppCompatActivity() {
     private lateinit var historyStore: WatchHistoryStore
     private var episodeSortDescending = false
     private var autoPlayFromHistory = false
+    private var currentHistoryEpisodeNumber: Int? = null
+    private var shouldFocusHistoryEpisodeOnResume = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,6 +74,7 @@ class DetailActivity : AppCompatActivity() {
         episodeDescBtn = findViewById(R.id.episodeDescBtn)
         episodeGrid.layoutManager = GridLayoutManager(this, 10)
         setupEpisodeSortButtons()
+        currentHistoryEpisodeNumber = historyStore.get(detail.playId)?.episodeNumber
         renderEpisodes(false)
 
         // 相关推荐
@@ -153,7 +156,10 @@ class DetailActivity : AppCompatActivity() {
     }
 
     private fun renderEpisodes(scrollToTop: Boolean) {
-        episodeGrid.adapter = EpisodeAdapter(currentEpisodes()) { ep -> playEpisode(ep) }
+        episodeGrid.adapter = EpisodeAdapter(currentEpisodes(), currentHistoryEpisodeNumber) { ep ->
+            currentHistoryEpisodeNumber = ep.n
+            playEpisode(ep)
+        }
         updateEpisodeSortButtons()
         if (scrollToTop) {
             episodeGrid.post { episodeGrid.scrollToPosition(0) }
@@ -181,7 +187,26 @@ class DetailActivity : AppCompatActivity() {
         }
     }
 
+    private fun refreshHistoryEpisodeFocus(requestFocus: Boolean) {
+        if (!::detail.isInitialized || !::episodeGrid.isInitialized) return
+        val historyEpisodeNumber = historyStore.get(detail.playId)?.episodeNumber ?: return
+        if (currentHistoryEpisodeNumber != historyEpisodeNumber) {
+            currentHistoryEpisodeNumber = historyEpisodeNumber
+            renderEpisodes(false)
+        }
+        val targetPosition = currentEpisodes().indexOfFirst { it.n == historyEpisodeNumber }
+        if (targetPosition < 0) return
+
+        episodeGrid.scrollToPosition(targetPosition)
+        if (!requestFocus) return
+        episodeGrid.post {
+            episodeGrid.findViewHolderForAdapterPosition(targetPosition)?.itemView?.requestFocus()
+                ?: episodeGrid.layoutManager?.findViewByPosition(targetPosition)?.requestFocus()
+        }
+    }
+
     private fun playEpisode(ep: Episode, resumePositionMs: Long = 0L) {
+        shouldFocusHistoryEpisodeOnResume = true
         val intent = Intent(this, PlayerActivity::class.java).apply {
             putExtra("playId", detail.playId)
             putExtra("title", detail.title)
@@ -196,6 +221,12 @@ class DetailActivity : AppCompatActivity() {
             putExtra("episodes", eps)
         }
         startActivity(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshHistoryEpisodeFocus(shouldFocusHistoryEpisodeOnResume)
+        shouldFocusHistoryEpisodeOnResume = false
     }
 
     override fun onDestroy() { super.onDestroy(); scope.cancel() }

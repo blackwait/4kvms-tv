@@ -12,8 +12,8 @@ android {
         applicationId = "com.kvms.tv"
         minSdk = 21   // Android 5.0，覆盖小米盒子3及更新
         targetSdk = 28  // 降低 targetSdk 兼容更多 TV 设备系统版本
-        versionCode = 18
-        versionName = "1.9.8"
+        versionCode = 20
+        versionName = "1.9.10"
         // 通用 APK，不限制 ABI（纯 Java/Kotlin 无原生库，但显式声明避免安装器误判）
         ndk {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")

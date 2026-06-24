@@ -4,7 +4,7 @@
     android:layout_height="48dp"
     android:layout_margin="4dp"
     android:background="@drawable/selector_episode_bg"
-    android:textColor="@color/text_main"
+    android:textColor="@color/selector_btn_text"
     android:textSize="15sp"
     android:minWidth="0dp"
     android:minHeight="0dp"

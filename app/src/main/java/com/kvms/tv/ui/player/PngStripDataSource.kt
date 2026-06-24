@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * HLS 分片数据源：4kvms 的分片是 1x1 PNG 头 + IEND 之后的 MPEG-TS 数据。
- * 只在打开连接时跳过 PNG 伪装头，后续 TS 数据保持流式读取。
+ * 分片 range/seek 时也从资源起点进入剥离流程，避免绕过 TS 起始上下文。
  */
 class PngStripDataSource(userAgent: String) : BaseDataSource(true) {
 
@@ -114,12 +114,22 @@ class PngStripDataSource(userAgent: String) : BaseDataSource(true) {
                 0L
             }
             val skippedBytes = if (shouldReadFromStart) skipLogicalBytes(logicalPosition) else logicalPosition
+            val calculatedRemaining = if (rawLength != C.LENGTH_UNSET.toLong()) {
+                (rawLength - strippedHeaderBytes - skippedBytes + injectedBytes).coerceAtLeast(0L)
+            } else {
+                C.LENGTH_UNSET.toLong()
+            }
             bytesRemaining = when {
-                isBoundedRange -> dataSpec.length + injectedBytes
-                shouldOpenAtPayload -> rawLength
-                rawLength != C.LENGTH_UNSET.toLong() -> {
-                    (rawLength - strippedHeaderBytes - skippedBytes + injectedBytes).coerceAtLeast(0L)
+                isBoundedRange -> {
+                    val requestedLength = dataSpec.length + injectedBytes
+                    if (shouldReadFromStart && calculatedRemaining != C.LENGTH_UNSET.toLong()) {
+                        minOf(requestedLength, calculatedRemaining)
+                    } else {
+                        requestedLength
+                    }
                 }
+                shouldOpenAtPayload -> rawLength
+                calculatedRemaining != C.LENGTH_UNSET.toLong() -> calculatedRemaining
                 else -> C.LENGTH_UNSET.toLong()
             }
             bytesRemaining
@@ -246,7 +256,7 @@ class PngStripDataSource(userAgent: String) : BaseDataSource(true) {
     private fun shouldReadSegmentFromStart(dataSpec: DataSpec): Boolean {
         if (dataSpec.position <= 0L && dataSpec.length == C.LENGTH_UNSET.toLong()) return false
         val uriText = dataSpec.uri.toString()
-        return uriText.contains("/ets/")
+        return uriText.contains("/ets/") || segmentPlaylistCache.containsKey(uriText)
     }
 
     private fun shouldNormalizeHlsPlaylist(dataSpec: DataSpec): Boolean {

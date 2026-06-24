@@ -20,6 +20,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.ui.PlayerView
 import com.kvms.tv.R
@@ -323,7 +324,8 @@ class PlayerActivity : AppCompatActivity() {
         pendingSeekPositionMs = null
         seekCommitHandler.removeCallbacks(commitPendingSeekRunnable)
         if (!::player.isInitialized || player.currentMediaItem == null) return false
-        PngStripDataSource.requestH264ConfigInjection()
+        PngStripDataSource.requestH264ConfigInjection(segmentBudget = 6)
+        player.setSeekParameters(SeekParameters.PREVIOUS_SYNC)
         player.seekTo(seekPosition)
         savePlaybackHistory(seekPosition)
         showSpeedHint("跳转到 ${formatPosition(seekPosition)}")

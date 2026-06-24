@@ -10,6 +10,7 @@ import com.kvms.tv.model.Episode
 
 class EpisodeAdapter(
     private val episodes: List<Episode>,
+    private val currentEpisodeNumber: Int?,
     private val onClick: (Episode) -> Unit
 ) : RecyclerView.Adapter<EpisodeAdapter.VH>() {
 
@@ -29,7 +30,9 @@ class EpisodeAdapter(
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val ep = episodes[position]
-        holder.btn.text = ep.n.toString()
+        val isCurrent = ep.n == currentEpisodeNumber
+        holder.btn.isSelected = isCurrent
+        holder.btn.text = if (isCurrent) "✓${ep.n}" else ep.n.toString()
         holder.btn.setOnClickListener { onClick(ep) }
     }
 
