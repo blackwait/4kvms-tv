@@ -14,6 +14,7 @@ import com.kvms.tv.R
 import com.kvms.tv.api.ApiClient
 import com.kvms.tv.model.CardItem
 import com.kvms.tv.ui.detail.DetailActivity
+import com.kvms.tv.ui.history.HistoryActivity
 import com.kvms.tv.ui.search.SearchActivity
 import kotlinx.coroutines.*
 
@@ -89,6 +90,9 @@ class MainActivity : AppCompatActivity() {
         // 搜索按钮
         findViewById<Button>(R.id.btnSearch).setOnClickListener {
             startActivity(Intent(this, SearchActivity::class.java))
+        }
+        findViewById<Button>(R.id.btnHistory).setOnClickListener {
+            startActivity(Intent(this, HistoryActivity::class.java))
         }
 
         loadData()

@@ -45,5 +45,10 @@
             android:exported="false"
             android:configChanges="screenSize|orientation|keyboardHidden" />
 
+        <activity
+            android:name=".ui.history.HistoryActivity"
+            android:exported="false"
+            android:configChanges="screenSize|orientation|keyboardHidden" />
+
     </application>
 </manifest>

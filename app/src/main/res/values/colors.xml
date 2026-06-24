@@ -6,6 +6,7 @@
     <color name="primary">#FF3B82F6</color>
     <color name="primary_dark">#FF2563EB</color>
     <color name="accent">#FFF59E0B</color>
+    <color name="focus_button_bg">#FFFFC857</color>
     <color name="text_main">#FFE7ECF3</color>
     <color name="text_sub">#FF9AA4B2</color>
     <color name="border">#FF2A313D</color>

@@ -62,21 +62,58 @@
                     android:layout_width="wrap_content"
                     android:layout_height="42dp"
                     android:text="▶ 播放"
-                    android:textColor="@color/white"
+                    android:textColor="@color/selector_btn_text"
                     android:background="@drawable/selector_btn_bg"
                     android:focusable="true"
                     android:layout_marginTop="16dp"
                     android:paddingHorizontal="30dp"
                     android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/episodeSortBar"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/episodeAscBtn"
+                        android:layout_width="96dp"
+                        android:layout_height="38dp"
+                        android:background="@drawable/selector_btn_bg"
+                        android:focusable="true"
+                        android:text="正序"
+                        android:textColor="@color/selector_btn_text"
+                        android:textSize="14sp" />
+
+                    <Button
+                        android:id="@+id/episodeDescBtn"
+                        android:layout_width="96dp"
+                        android:layout_height="38dp"
+                        android:layout_marginStart="10dp"
+                        android:background="@drawable/selector_btn_bg"
+                        android:focusable="true"
+                        android:text="倒序"
+                        android:textColor="@color/selector_btn_text"
+                        android:textSize="14sp" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
 
-        <TextView
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="选集"
-            style="@style/SectionTitle"
-            android:layout_marginTop="24dp" />
+            android:layout_marginTop="24dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="选集"
+                style="@style/SectionTitle" />
+        </LinearLayout>
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/episodes"

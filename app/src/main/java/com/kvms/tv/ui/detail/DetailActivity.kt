@@ -11,7 +11,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.kvms.tv.R
 import com.kvms.tv.api.ApiClient
-import com.kvms.tv.model.CardItem
+import com.kvms.tv.history.WatchHistoryStore
 import com.kvms.tv.model.Detail
 import com.kvms.tv.model.Episode
 import com.kvms.tv.ui.browse.CardAdapter
@@ -22,12 +22,20 @@ class DetailActivity : AppCompatActivity() {
 
     private val scope = MainScope()
     private lateinit var detail: Detail
+    private lateinit var episodeGrid: RecyclerView
+    private lateinit var episodeAscBtn: Button
+    private lateinit var episodeDescBtn: Button
+    private lateinit var historyStore: WatchHistoryStore
+    private var episodeSortDescending = false
+    private var autoPlayFromHistory = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_detail)
+        historyStore = WatchHistoryStore(this)
 
         val playId = intent.getStringExtra("playId") ?: return finish()
+        autoPlayFromHistory = intent.getBooleanExtra("autoPlayFromHistory", false)
         loadDetail(playId)
     }
 
@@ -36,6 +44,9 @@ class DetailActivity : AppCompatActivity() {
             try {
                 detail = ApiClient.detail(playId)
                 bindDetail()
+                if (autoPlayFromHistory) {
+                    autoPlayHistory()
+                }
             } catch (e: Exception) {
                 Toast.makeText(this@DetailActivity, "加载失败：${e.message}", Toast.LENGTH_SHORT).show()
                 finish()
@@ -56,10 +67,12 @@ class DetailActivity : AppCompatActivity() {
         Glide.with(this).load(detail.cover).into(findViewById(R.id.cover))
 
         // 集数
-        val epGrid = findViewById<RecyclerView>(R.id.episodes)
-        val epAdapter = EpisodeAdapter(detail.episodes) { ep -> playEpisode(ep) }
-        epGrid.layoutManager = GridLayoutManager(this, 10)
-        epGrid.adapter = epAdapter
+        episodeGrid = findViewById(R.id.episodes)
+        episodeAscBtn = findViewById(R.id.episodeAscBtn)
+        episodeDescBtn = findViewById(R.id.episodeDescBtn)
+        episodeGrid.layoutManager = GridLayoutManager(this, 10)
+        setupEpisodeSortButtons()
+        renderEpisodes(false)
 
         // 相关推荐
         if (detail.related.isNotEmpty()) {
@@ -79,27 +92,105 @@ class DetailActivity : AppCompatActivity() {
         playBtn.visibility = View.VISIBLE
         playBtn.setOnKeyListener { _, keyCode, event ->
             if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && event.action == KeyEvent.ACTION_DOWN) {
-                epGrid.scrollToPosition(0)
-                epGrid.post {
-                    epGrid.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus()
-                        ?: epGrid.layoutManager?.findViewByPosition(0)?.requestFocus()
-                }
+                episodeAscBtn.requestFocus()
                 return@setOnKeyListener true
             }
             false
         }
         playBtn.setOnClickListener {
-            detail.episodes.firstOrNull()?.let { playEpisode(it) }
+            val history = historyStore.get(detail.playId)
+            val episode = history?.let { h -> detail.episodes.firstOrNull { it.n == h.episodeNumber } }
+                ?: currentEpisodes().firstOrNull()
+            episode?.let { playEpisode(it, history?.positionMs ?: 0L) }
         }
     }
 
-    private fun playEpisode(ep: Episode) {
+    private fun autoPlayHistory() {
+        val history = historyStore.get(detail.playId) ?: return
+        val episode = detail.episodes.firstOrNull { it.n == history.episodeNumber } ?: return
+        playEpisode(episode, history.positionMs)
+        autoPlayFromHistory = false
+    }
+
+    private fun setupEpisodeSortButtons() {
+        episodeAscBtn.setOnClickListener { changeEpisodeSort(false) }
+        episodeDescBtn.setOnClickListener { changeEpisodeSort(true) }
+        episodeAscBtn.setOnKeyListener { _, keyCode, event ->
+            if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+            when (keyCode) {
+                KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    episodeDescBtn.requestFocus()
+                    true
+                }
+                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    focusFirstEpisode()
+                    true
+                }
+                else -> false
+            }
+        }
+        episodeDescBtn.setOnKeyListener { _, keyCode, event ->
+            if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+            when (keyCode) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> {
+                    episodeAscBtn.requestFocus()
+                    true
+                }
+                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    focusFirstEpisode()
+                    true
+                }
+                else -> false
+            }
+        }
+        updateEpisodeSortButtons()
+    }
+
+    private fun changeEpisodeSort(descending: Boolean) {
+        if (episodeSortDescending == descending) return
+        episodeSortDescending = descending
+        renderEpisodes(true)
+    }
+
+    private fun renderEpisodes(scrollToTop: Boolean) {
+        episodeGrid.adapter = EpisodeAdapter(currentEpisodes()) { ep -> playEpisode(ep) }
+        updateEpisodeSortButtons()
+        if (scrollToTop) {
+            episodeGrid.post { episodeGrid.scrollToPosition(0) }
+        }
+    }
+
+    private fun currentEpisodes(): List<Episode> {
+        return if (episodeSortDescending) {
+            detail.episodes.sortedByDescending { it.n }
+        } else {
+            detail.episodes.sortedBy { it.n }
+        }
+    }
+
+    private fun updateEpisodeSortButtons() {
+        episodeAscBtn.isSelected = !episodeSortDescending
+        episodeDescBtn.isSelected = episodeSortDescending
+    }
+
+    private fun focusFirstEpisode() {
+        episodeGrid.scrollToPosition(0)
+        episodeGrid.post {
+            episodeGrid.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus()
+                ?: episodeGrid.layoutManager?.findViewByPosition(0)?.requestFocus()
+        }
+    }
+
+    private fun playEpisode(ep: Episode, resumePositionMs: Long = 0L) {
         val intent = Intent(this, PlayerActivity::class.java).apply {
             putExtra("playId", detail.playId)
             putExtra("title", detail.title)
+            putExtra("cover", detail.cover)
+            putExtra("status", detail.status)
             putExtra("dataid", ep.dataid)
             putExtra("epPlayId", ep.playId)
             putExtra("epNum", ep.n)
+            putExtra("resumePositionMs", resumePositionMs)
             // 传递所有集数信息用于上下集切换
             val eps = detail.episodes.map { "${it.n}|${it.dataid}|${it.playId}" }.toTypedArray()
             putExtra("episodes", eps)
