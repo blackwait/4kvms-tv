@@ -14,6 +14,7 @@ import com.kvms.tv.R
 import com.kvms.tv.api.ApiClient
 import com.kvms.tv.model.CardItem
 import com.kvms.tv.ui.detail.DetailActivity
+import com.kvms.tv.ui.download.DownloadActivity
 import com.kvms.tv.ui.history.HistoryActivity
 import com.kvms.tv.ui.search.SearchActivity
 import kotlinx.coroutines.*
@@ -70,13 +71,9 @@ class MainActivity : AppCompatActivity() {
                     view.scaleX = if (hasFocus) 1.1f else 1f
                     view.scaleY = if (hasFocus) 1.1f else 1f
                     view.elevation = if (hasFocus) 8f else 0f
+                    if (hasFocus) selectClassify(v)
                 }
-                setOnClickListener {
-                    classify = v
-                    page = 1
-                    updateTabs()
-                    loadData()
-                }
+                setOnClickListener { selectClassify(v) }
             }
             tabContainer.addView(btn)
         }
@@ -94,7 +91,18 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnHistory).setOnClickListener {
             startActivity(Intent(this, HistoryActivity::class.java))
         }
+        findViewById<Button>(R.id.btnDownloads).setOnClickListener {
+            startActivity(Intent(this, DownloadActivity::class.java))
+        }
 
+        loadData()
+    }
+
+    private fun selectClassify(value: String) {
+        if (classify == value) return
+        classify = value
+        page = 1
+        updateTabs()
         loadData()
     }
 

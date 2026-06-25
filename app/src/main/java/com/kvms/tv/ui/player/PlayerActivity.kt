@@ -3,6 +3,7 @@ package com.kvms.tv.ui.player
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.net.Uri
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
@@ -31,6 +32,7 @@ import com.kvms.tv.history.WatchHistory
 import com.kvms.tv.history.WatchHistoryStore
 import com.kvms.tv.model.Episode
 import kotlinx.coroutines.*
+import java.io.File
 
 @UnstableApi
 class PlayerActivity : AppCompatActivity() {
@@ -51,6 +53,7 @@ class PlayerActivity : AppCompatActivity() {
     private var title = ""
     private var cover = ""
     private var status = ""
+    private var localVideoPath = ""
     private var playbackSpeed = 1f
     private var centerLongPressHandled = false
     private var loadGeneration = 0
@@ -87,15 +90,18 @@ class PlayerActivity : AppCompatActivity() {
         title = intent.getStringExtra("title") ?: ""
         cover = intent.getStringExtra("cover") ?: ""
         status = intent.getStringExtra("status") ?: ""
+        localVideoPath = intent.getStringExtra("localVideoPath") ?: ""
         resumePositionMs = intent.getLongExtra("resumePositionMs", 0L)
         pendingResumePositionMs = resumePositionMs
         titleText.text = title
 
-        // 解析集数列表
-        val epsArr = intent.getStringArrayExtra("episodes") ?: emptyArray()
-        episodes = epsArr.map {
-            val parts = it.split("|")
-            Episode(parts[0].toInt(), parts[1], parts[2])
+        if (localVideoPath.isEmpty()) {
+            // 解析集数列表
+            val epsArr = intent.getStringArrayExtra("episodes") ?: emptyArray()
+            episodes = epsArr.map {
+                val parts = it.split("|")
+                Episode(parts[0].toInt(), parts[1], parts[2])
+            }
         }
 
         val epNum = intent.getIntExtra("epNum", 1)
@@ -149,7 +155,29 @@ class PlayerActivity : AppCompatActivity() {
             }
         })
 
-        loadAndPlay(currentIndex)
+        if (localVideoPath.isNotEmpty()) {
+            loadLocalAndPlay(localVideoPath)
+        } else {
+            loadAndPlay(currentIndex)
+        }
+    }
+
+    private fun loadLocalAndPlay(path: String) {
+        val file = File(path)
+        if (!file.exists()) {
+            Toast.makeText(this, "本地文件不存在", Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
+        titleText.text = title
+        loading.visibility = View.VISIBLE
+        val mediaItem = MediaItem.fromUri(Uri.fromFile(file))
+        player.setMediaItem(mediaItem)
+        player.prepare()
+        player.setPlaybackSpeed(playbackSpeed)
+        player.playWhenReady = true
+        playerView.hideController()
+        loading.visibility = View.GONE
     }
 
     private fun loadAndPlay(index: Int) {
@@ -418,6 +446,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun savePlaybackHistory(positionOverrideMs: Long? = null) {
+        if (localVideoPath.isNotEmpty()) return
         if (!::historyStore.isInitialized || !::player.isInitialized || playId.isEmpty()) return
         if (episodes.isEmpty() || currentIndex !in episodes.indices) return
         val now = System.currentTimeMillis()

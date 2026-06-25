@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.kvms.tv.R
 import com.kvms.tv.api.ApiClient
+import com.kvms.tv.download.VideoDownloadManager
 import com.kvms.tv.history.WatchHistoryStore
 import com.kvms.tv.model.Detail
 import com.kvms.tv.model.Episode
@@ -91,9 +92,18 @@ class DetailActivity : AppCompatActivity() {
         }
 
         // 播放按钮
+        val actionBar = findViewById<LinearLayout>(R.id.actionBar)
         val playBtn = findViewById<Button>(R.id.playBtn)
-        playBtn.visibility = View.VISIBLE
+        val downloadBtn = findViewById<Button>(R.id.downloadBtn)
+        actionBar.visibility = View.VISIBLE
         playBtn.setOnKeyListener { _, keyCode, event ->
+            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && event.action == KeyEvent.ACTION_DOWN) {
+                episodeAscBtn.requestFocus()
+                return@setOnKeyListener true
+            }
+            false
+        }
+        downloadBtn.setOnKeyListener { _, keyCode, event ->
             if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && event.action == KeyEvent.ACTION_DOWN) {
                 episodeAscBtn.requestFocus()
                 return@setOnKeyListener true
@@ -102,10 +112,20 @@ class DetailActivity : AppCompatActivity() {
         }
         playBtn.setOnClickListener {
             val history = historyStore.get(detail.playId)
-            val episode = history?.let { h -> detail.episodes.firstOrNull { it.n == h.episodeNumber } }
-                ?: currentEpisodes().firstOrNull()
+            val episode = preferredEpisode()
             episode?.let { playEpisode(it, history?.positionMs ?: 0L) }
         }
+        downloadBtn.setOnClickListener {
+            val episode = preferredEpisode() ?: return@setOnClickListener
+            VideoDownloadManager.enqueue(this, detail.playId, detail.title, detail.cover, episode)
+            Toast.makeText(this, "已加入下载：${detail.title}-第${episode.n}集", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun preferredEpisode(): Episode? {
+        val history = historyStore.get(detail.playId)
+        return history?.let { h -> detail.episodes.firstOrNull { it.n == h.episodeNumber } }
+            ?: currentEpisodes().firstOrNull()
     }
 
     private fun autoPlayHistory() {

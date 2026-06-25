@@ -55,5 +55,11 @@
             android:screenOrientation="landscape"
             android:configChanges="screenSize|orientation|keyboardHidden" />
 
+        <activity
+            android:name=".ui.download.DownloadActivity"
+            android:exported="false"
+            android:screenOrientation="landscape"
+            android:configChanges="screenSize|orientation|keyboardHidden" />
+
     </application>
 </manifest>
