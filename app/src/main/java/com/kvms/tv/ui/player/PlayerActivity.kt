@@ -15,6 +15,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -23,6 +24,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.TimeBar
 import com.kvms.tv.R
 import com.kvms.tv.api.ApiClient
 import com.kvms.tv.history.WatchHistory
@@ -101,7 +103,8 @@ class PlayerActivity : AppCompatActivity() {
 
         // 初始化 ExoPlayer
         player = ExoPlayer.Builder(this).build()
-        playerView.player = player
+        player.setSeekParameters(SeekParameters.PREVIOUS_SYNC)
+        playerView.player = HlsSeekForwardingPlayer(player) { prepareHlsSeek() }
         playerView.useController = true
         playerView.controllerAutoShow = false
         playerView.controllerShowTimeoutMs = 0
@@ -116,8 +119,19 @@ class PlayerActivity : AppCompatActivity() {
             override fun onEvents(player: Player, events: Player.Events) {
                 refreshEpisodeNavigationControls()
             }
+
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int
+            ) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                    prepareHlsSeek()
+                }
+            }
         })
         bindEpisodeNavigationControls()
+        bindTimeBarSeekPreparation()
         playerView.hideController()
         setupSpeedPanel()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -169,6 +183,7 @@ class PlayerActivity : AppCompatActivity() {
                 player.prepare()
                 val startPosition = pendingResumePositionMs
                 if (startPosition > 0L) {
+                    prepareHlsSeek()
                     player.seekTo(startPosition)
                     pendingResumePositionMs = 0L
                 }
@@ -214,6 +229,22 @@ class PlayerActivity : AppCompatActivity() {
             playNextEpisode()
         }
         refreshEpisodeNavigationControls()
+    }
+
+    private fun bindTimeBarSeekPreparation() {
+        (playerView.findViewById<View>(androidx.media3.ui.R.id.exo_progress) as? TimeBar)?.addListener(
+            object : TimeBar.OnScrubListener {
+                override fun onScrubStart(timeBar: TimeBar, position: Long) {
+                    prepareHlsSeek()
+                }
+
+                override fun onScrubMove(timeBar: TimeBar, position: Long) = Unit
+
+                override fun onScrubStop(timeBar: TimeBar, position: Long, canceled: Boolean) {
+                    if (!canceled) prepareHlsSeek()
+                }
+            }
+        )
     }
 
     private fun refreshEpisodeNavigationControls() {
@@ -297,8 +328,17 @@ class PlayerActivity : AppCompatActivity() {
         private const val SEEK_STEP_MS = 30_000L
         private const val SEEK_COMMIT_DELAY_MS = 650L
         private const val HISTORY_SAVE_INTERVAL_MS = 5_000L
+        private const val H264_CONFIG_INJECTION_SEGMENT_BUDGET = 20
         private const val PLAYBACK_USER_AGENT =
             "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+    }
+
+    private fun prepareHlsSeek() {
+        if (!::player.isInitialized) return
+        PngStripDataSource.requestH264ConfigInjection(
+            segmentBudget = H264_CONFIG_INJECTION_SEGMENT_BUDGET
+        )
+        player.setSeekParameters(SeekParameters.PREVIOUS_SYNC)
     }
 
     private fun seekBy(offsetMs: Long): Boolean {
@@ -324,12 +364,57 @@ class PlayerActivity : AppCompatActivity() {
         pendingSeekPositionMs = null
         seekCommitHandler.removeCallbacks(commitPendingSeekRunnable)
         if (!::player.isInitialized || player.currentMediaItem == null) return false
-        PngStripDataSource.requestH264ConfigInjection(segmentBudget = 20)
-        player.setSeekParameters(SeekParameters.PREVIOUS_SYNC)
+        prepareHlsSeek()
         player.seekTo(seekPosition)
         savePlaybackHistory(seekPosition)
         showSpeedHint("跳转到 ${formatPosition(seekPosition)}")
         return true
+    }
+
+    private class HlsSeekForwardingPlayer(
+        player: Player,
+        private val beforeSeek: () -> Unit
+    ) : ForwardingPlayer(player) {
+
+        override fun seekTo(positionMs: Long) {
+            beforeSeek()
+            super.seekTo(positionMs)
+        }
+
+        override fun seekTo(mediaItemIndex: Int, positionMs: Long) {
+            beforeSeek()
+            super.seekTo(mediaItemIndex, positionMs)
+        }
+
+        override fun seekToDefaultPosition() {
+            beforeSeek()
+            super.seekToDefaultPosition()
+        }
+
+        override fun seekToDefaultPosition(mediaItemIndex: Int) {
+            beforeSeek()
+            super.seekToDefaultPosition(mediaItemIndex)
+        }
+
+        override fun seekBack() {
+            beforeSeek()
+            super.seekBack()
+        }
+
+        override fun seekForward() {
+            beforeSeek()
+            super.seekForward()
+        }
+
+        override fun seekToPrevious() {
+            beforeSeek()
+            super.seekToPrevious()
+        }
+
+        override fun seekToNext() {
+            beforeSeek()
+            super.seekToNext()
+        }
     }
 
     private fun savePlaybackHistory(positionOverrideMs: Long? = null) {
