@@ -324,7 +324,7 @@ class PlayerActivity : AppCompatActivity() {
         pendingSeekPositionMs = null
         seekCommitHandler.removeCallbacks(commitPendingSeekRunnable)
         if (!::player.isInitialized || player.currentMediaItem == null) return false
-        PngStripDataSource.requestH264ConfigInjection(segmentBudget = 6)
+        PngStripDataSource.requestH264ConfigInjection(segmentBudget = 20)
         player.setSeekParameters(SeekParameters.PREVIOUS_SYNC)
         player.seekTo(seekPosition)
         savePlaybackHistory(seekPosition)

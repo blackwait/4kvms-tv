@@ -32,6 +32,7 @@ class PngStripDataSource(userAgent: String) : BaseDataSource(true) {
 
     companion object {
         private const val MAX_PNG_HEADER_SCAN_BYTES = 64 * 1024
+        private const val MAX_H264_CONFIG_SCAN_BYTES = 128 * 1024
         private const val TS_PACKET_SIZE = 188
         private const val H264_STREAM_TYPE = 0x1B
         private val PNG_SIG = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
@@ -256,7 +257,16 @@ class PngStripDataSource(userAgent: String) : BaseDataSource(true) {
     private fun shouldReadSegmentFromStart(dataSpec: DataSpec): Boolean {
         if (dataSpec.position <= 0L && dataSpec.length == C.LENGTH_UNSET.toLong()) return false
         val uriText = dataSpec.uri.toString()
-        return uriText.contains("/ets/") || segmentPlaylistCache.containsKey(uriText)
+        return isLikelyHlsMediaSegment(uriText) || segmentPlaylistCache.containsKey(uriText)
+    }
+
+    private fun isLikelyHlsMediaSegment(uriText: String): Boolean {
+        val lower = uriText.lowercase()
+        if (lower.contains(".m3u8") || lower.contains("/m3u8/")) return false
+        return lower.contains("/ets/") ||
+            lower.endsWith(".ts") ||
+            lower.endsWith(".png") ||
+            segmentPlaylistCache.containsKey(uriText)
     }
 
     private fun shouldNormalizeHlsPlaylist(dataSpec: DataSpec): Boolean {
@@ -304,9 +314,6 @@ class PngStripDataSource(userAgent: String) : BaseDataSource(true) {
 
         videoStart.configBeforeIdr?.let {
             playlistH264ConfigCache[playlistKey] = it
-            if (h264ConfigInjectionBudget.get() > 0) {
-                h264ConfigInjectionBudget.set(0)
-            }
             return 0L
         }
         if (videoStart.hasConfigBeforeIdr || h264ConfigInjectionBudget.get() <= 0) return 0L
@@ -413,9 +420,8 @@ class PngStripDataSource(userAgent: String) : BaseDataSource(true) {
         val pesHeaderLength = data[payloadStart + 8].toInt() and 0xFF
         val esStart = payloadStart + 9 + pesHeaderLength
         if (esStart >= data.size) return null
-        val packetEnd = minOf(packetOffset + TS_PACKET_SIZE, data.size)
         val pesHeader = data.copyOfRange(payloadStart, esStart)
-        val esPrefix = data.copyOfRange(esStart, packetEnd)
+        val esPrefix = collectH264EsPrefix(data, packetOffset, pid, esStart)
         val config = extractH264ConfigBeforeIdr(esPrefix)
         return H264VideoStart(
             packetOffset = packetOffset,
@@ -426,6 +432,37 @@ class PngStripDataSource(userAgent: String) : BaseDataSource(true) {
             hasConfigBeforeIdr = config != null,
             configBeforeIdr = config
         )
+    }
+
+    private fun collectH264EsPrefix(
+        data: ByteArray,
+        firstPacketOffset: Int,
+        pid: Int,
+        firstEsStart: Int
+    ): ByteArray {
+        val output = ByteArrayOutputStream()
+        var offset = firstPacketOffset
+        var firstPacket = true
+
+        while (offset + TS_PACKET_SIZE <= data.size && output.size() < MAX_H264_CONFIG_SCAN_BYTES) {
+            if (data[offset] != 0x47.toByte()) break
+            val currentPid = (((data[offset + 1].toInt() and 0x1F) shl 8) or
+                (data[offset + 2].toInt() and 0xFF))
+            if (currentPid == pid) {
+                val payloadUnitStart = (data[offset + 1].toInt() and 0x40) != 0
+                if (!firstPacket && payloadUnitStart && output.size() > 0) break
+                val payloadStart = if (firstPacket) firstEsStart else getTsPayloadStart(data, offset)
+                val packetEnd = minOf(offset + TS_PACKET_SIZE, data.size)
+                if (payloadStart >= 0 && payloadStart < packetEnd) {
+                    val bytesToWrite = minOf(packetEnd - payloadStart, MAX_H264_CONFIG_SCAN_BYTES - output.size())
+                    output.write(data, payloadStart, bytesToWrite)
+                }
+                firstPacket = false
+            }
+            offset += TS_PACKET_SIZE
+        }
+
+        return output.toByteArray()
     }
 
     private fun extractH264ConfigBeforeIdr(esData: ByteArray): ByteArray? {
