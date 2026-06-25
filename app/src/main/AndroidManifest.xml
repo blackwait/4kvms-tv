@@ -21,6 +21,7 @@
         <activity
             android:name=".ui.browse.MainActivity"
             android:exported="true"
+            android:screenOrientation="landscape"
             android:configChanges="screenSize|orientation|keyboardHidden|smallestScreenSize|screenLayout">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -32,22 +33,26 @@
         <activity
             android:name=".ui.detail.DetailActivity"
             android:exported="false"
+            android:screenOrientation="landscape"
             android:configChanges="screenSize|orientation|keyboardHidden|smallestScreenSize|screenLayout" />
 
         <activity
             android:name=".ui.player.PlayerActivity"
             android:exported="false"
+            android:screenOrientation="landscape"
             android:configChanges="screenSize|orientation|keyboardHidden|smallestScreenSize|screenLayout|navigation"
             android:theme="@style/Theme.Kvms.Player" />
 
         <activity
             android:name=".ui.search.SearchActivity"
             android:exported="false"
+            android:screenOrientation="landscape"
             android:configChanges="screenSize|orientation|keyboardHidden" />
 
         <activity
             android:name=".ui.history.HistoryActivity"
             android:exported="false"
+            android:screenOrientation="landscape"
             android:configChanges="screenSize|orientation|keyboardHidden" />
 
     </application>
