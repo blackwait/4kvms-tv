@@ -1,10 +1,13 @@
 package com.kvms.tv.ui.player
 
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.net.Uri
+import android.view.GestureDetector
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
@@ -28,6 +31,8 @@ import androidx.media3.ui.PlayerView
 import androidx.media3.ui.TimeBar
 import com.kvms.tv.R
 import com.kvms.tv.api.ApiClient
+import com.kvms.tv.download.DownloadItem
+import com.kvms.tv.download.DownloadStore
 import com.kvms.tv.history.WatchHistory
 import com.kvms.tv.history.WatchHistoryStore
 import com.kvms.tv.model.Episode
@@ -46,6 +51,25 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var speedOptions: LinearLayout
     private lateinit var speedHint: TextView
     private lateinit var historyStore: WatchHistoryStore
+    private lateinit var downloadStore: DownloadStore
+
+    // 亮度和音量调节
+    private lateinit var audioManager: AudioManager
+    private lateinit var gestureDetector: GestureDetector
+    private lateinit var brightnessPanel: LinearLayout
+    private lateinit var brightnessBar: ProgressBar
+    private lateinit var brightnessText: TextView
+    private lateinit var volumePanel: LinearLayout
+    private lateinit var volumeBar: ProgressBar
+    private lateinit var volumeText: TextView
+    private val brightnessHandler = Handler(Looper.getMainLooper())
+    private val volumeHandler = Handler(Looper.getMainLooper())
+    private var isAdjustingBrightness = false
+    private var isAdjustingVolume = false
+    private var maxVolume: Int = 0
+    private var currentBrightness: Float = 0.5f
+    private var gestureLocked = false
+    private var gestureVertical = false
 
     private var episodes: List<Episode> = emptyList()
     private var playId = ""
@@ -85,6 +109,18 @@ class PlayerActivity : AppCompatActivity() {
         speedOptions = findViewById(R.id.speedOptions)
         speedHint = findViewById(R.id.speedHint)
         historyStore = WatchHistoryStore(this)
+        downloadStore = DownloadStore(this)
+
+        // 初始化亮度和音量调节
+        audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
+        maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        brightnessPanel = findViewById(R.id.brightnessPanel)
+        brightnessBar = findViewById(R.id.brightnessBar)
+        brightnessText = findViewById(R.id.brightnessText)
+        volumePanel = findViewById(R.id.volumePanel)
+        volumeBar = findViewById(R.id.volumeBar)
+        volumeText = findViewById(R.id.volumeText)
+        setupGestureDetector()
 
         playId = intent.getStringExtra("playId") ?: ""
         title = intent.getStringExtra("title") ?: ""
@@ -118,7 +154,12 @@ class PlayerActivity : AppCompatActivity() {
         playerView.setShowNextButton(true)
         playerView.setControllerVisibilityListener(object : PlayerView.ControllerVisibilityListener {
             override fun onVisibilityChanged(visibility: Int) {
-                if (visibility == View.VISIBLE) refreshEpisodeNavigationControls()
+                if (visibility == View.VISIBLE) {
+                    refreshEpisodeNavigationControls()
+                    titleText.visibility = View.VISIBLE
+                } else {
+                    titleText.visibility = View.GONE
+                }
             }
         })
         player.addListener(object : Player.Listener {
@@ -188,6 +229,14 @@ class PlayerActivity : AppCompatActivity() {
         titleText.text = "$title 第${ep.n}集"
         loading.visibility = View.VISIBLE
         refreshEpisodeNavigationControls()
+
+        // 检查本地是否已下载
+        val downloadId = DownloadItem.id(playId, ep.n)
+        val localItem = downloadStore.get(downloadId)
+        if (localItem != null && localItem.status == DownloadItem.STATUS_COMPLETED && File(localItem.filePath).exists()) {
+            loadLocalAndPlay(localItem.filePath)
+            return
+        }
 
         scope.launch {
             try {
@@ -286,6 +335,127 @@ class PlayerActivity : AppCompatActivity() {
             isFocusable = enabled
             alpha = if (enabled) 1f else 0.35f
         }
+    }
+
+    private fun setupGestureDetector() {
+        // 获取当前亮度
+        val layoutParams = window.attributes
+        currentBrightness = if (layoutParams.screenBrightness < 0) 0.5f else layoutParams.screenBrightness
+
+        gestureDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                // 单击切换控制器显示/隐藏
+                if (playerView.isControllerFullyVisible) {
+                    playerView.hideController()
+                } else {
+                    playerView.showController()
+                }
+                return true
+            }
+
+            override fun onDown(e: MotionEvent): Boolean {
+                gestureLocked = false
+                gestureVertical = false
+                return true
+            }
+
+            override fun onScroll(e1: MotionEvent?, e2: MotionEvent, distanceX: Float, distanceY: Float): Boolean {
+                if (e1 == null) return false
+
+                // 方向锁定：首次移动超过阈值时判定方向
+                if (!gestureLocked) {
+                    val absDx = Math.abs(e1.x - e2.x)
+                    val absDy = Math.abs(e1.y - e2.y)
+                    if (absDx < 20 && absDy < 20) return false
+                    gestureLocked = true
+                    gestureVertical = absDy > absDx
+                }
+
+                // 只在竖向滑动时调节亮度/音量
+                if (!gestureVertical) return false
+
+                val screenWidth = playerView.width
+                val startX = e1.x
+                val deltaY = e1.y - e2.y
+
+                // 判断是左边还是右边滑动
+                if (startX < screenWidth / 2) {
+                    // 左边滑动 - 调整亮度
+                    adjustBrightness(deltaY)
+                } else {
+                    // 右边滑动 - 调整音量
+                    adjustVolume(deltaY)
+                }
+                return true
+            }
+        })
+    }
+
+    private fun adjustBrightness(delta: Float) {
+        val sensitivity = 0.005f
+        currentBrightness = (currentBrightness + delta * sensitivity).coerceIn(0.01f, 1.0f)
+
+        val layoutParams = window.attributes
+        layoutParams.screenBrightness = currentBrightness
+        window.attributes = layoutParams
+
+        // 更新UI
+        val progress = (currentBrightness * 100).toInt()
+        brightnessBar.progress = progress
+        brightnessText.text = "$progress%"
+
+        // 显示亮度面板
+        if (!isAdjustingBrightness) {
+            isAdjustingBrightness = true
+            brightnessPanel.visibility = View.VISIBLE
+            volumePanel.visibility = View.GONE
+        }
+
+        // 延迟隐藏
+        brightnessHandler.removeCallbacksAndMessages(null)
+        brightnessHandler.postDelayed({
+            brightnessPanel.visibility = View.GONE
+            isAdjustingBrightness = false
+        }, 1500)
+    }
+
+    private fun adjustVolume(delta: Float) {
+        val sensitivity = 0.008f
+        val currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+        val volumeChange = (delta * sensitivity * maxVolume).toInt()
+        val newVolume = (currentVolume + volumeChange).coerceIn(0, maxVolume)
+
+        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, newVolume, 0)
+
+        // 更新UI
+        val progress = (newVolume * 100 / maxVolume)
+        volumeBar.progress = progress
+        volumeText.text = "$progress%"
+
+        // 显示音量面板
+        if (!isAdjustingVolume) {
+            isAdjustingVolume = true
+            volumePanel.visibility = View.VISIBLE
+            brightnessPanel.visibility = View.GONE
+        }
+
+        // 延迟隐藏
+        volumeHandler.removeCallbacksAndMessages(null)
+        volumeHandler.postDelayed({
+            volumePanel.visibility = View.GONE
+            isAdjustingVolume = false
+        }, 1500)
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        gestureDetector.onTouchEvent(ev)
+        if (ev.action == MotionEvent.ACTION_UP) {
+            isAdjustingBrightness = false
+            isAdjustingVolume = false
+            gestureLocked = false
+            gestureVertical = false
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     private fun setupSpeedPanel() {

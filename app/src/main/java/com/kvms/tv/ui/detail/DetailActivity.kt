@@ -1,5 +1,6 @@
 package com.kvms.tv.ui.detail
 
+import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
@@ -116,10 +117,41 @@ class DetailActivity : AppCompatActivity() {
             episode?.let { playEpisode(it, history?.positionMs ?: 0L) }
         }
         downloadBtn.setOnClickListener {
-            val episode = preferredEpisode() ?: return@setOnClickListener
-            VideoDownloadManager.enqueue(this, detail.playId, detail.title, detail.cover, episode)
-            Toast.makeText(this, "已加入下载：${detail.title}-第${episode.n}集", Toast.LENGTH_SHORT).show()
+            showBatchDownloadDialog()
         }
+    }
+
+    private fun showBatchDownloadDialog() {
+        val episodes = detail.episodes
+        if (episodes.isEmpty()) return
+
+        val episodeLabels = episodes.map { "第${it.n}集" }.toTypedArray()
+        val checkedItems = BooleanArray(episodes.size)
+
+        AlertDialog.Builder(this)
+            .setTitle("选择要下载的集数")
+            .setMultiChoiceItems(episodeLabels, checkedItems) { _, which, isChecked ->
+                checkedItems[which] = isChecked
+            }
+            .setPositiveButton("下载选中") { _, _ ->
+                val selected = episodes.filterIndexed { index, _ -> checkedItems[index] }
+                if (selected.isEmpty()) {
+                    Toast.makeText(this, "未选择任何集数", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                selected.forEach { ep ->
+                    VideoDownloadManager.enqueue(this, detail.playId, detail.title, detail.cover, ep)
+                }
+                Toast.makeText(this, "已加入 ${selected.size} 集下载", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("全选下载") { _, _ ->
+                episodes.forEach { ep ->
+                    VideoDownloadManager.enqueue(this, detail.playId, detail.title, detail.cover, ep)
+                }
+                Toast.makeText(this, "已加入全部 ${episodes.size} 集下载", Toast.LENGTH_SHORT).show()
+            }
+            .setNeutralButton("取消", null)
+            .show()
     }
 
     private fun preferredEpisode(): Episode? {
