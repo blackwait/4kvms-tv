@@ -149,7 +149,7 @@ class PlayerActivity : AppCompatActivity() {
         playerView.player = HlsSeekForwardingPlayer(player) { prepareHlsSeek() }
         playerView.useController = true
         playerView.controllerAutoShow = false
-        playerView.controllerShowTimeoutMs = 0
+        playerView.controllerShowTimeoutMs = 3000
         playerView.setShowPreviousButton(true)
         playerView.setShowNextButton(true)
         playerView.setControllerVisibilityListener(object : PlayerView.ControllerVisibilityListener {
@@ -343,16 +343,6 @@ class PlayerActivity : AppCompatActivity() {
         currentBrightness = if (layoutParams.screenBrightness < 0) 0.5f else layoutParams.screenBrightness
 
         gestureDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                // 单击切换控制器显示/隐藏
-                if (playerView.isControllerFullyVisible) {
-                    playerView.hideController()
-                } else {
-                    playerView.showController()
-                }
-                return true
-            }
-
             override fun onDown(e: MotionEvent): Boolean {
                 gestureLocked = false
                 gestureVertical = false
@@ -670,7 +660,11 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (speedPanel.visibility != View.VISIBLE && isSeekKey(event.keyCode)) {
+        val isDpadDirection = event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT ||
+            event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT
+        if (speedPanel.visibility != View.VISIBLE &&
+            !(isDpadDirection && playerView.isControllerFullyVisible) &&
+            isSeekKey(event.keyCode)) {
             when (event.action) {
                 KeyEvent.ACTION_DOWN -> if (seekBy(seekOffsetForKey(event.keyCode))) return true
                 KeyEvent.ACTION_UP -> if (commitPendingSeek()) return true
