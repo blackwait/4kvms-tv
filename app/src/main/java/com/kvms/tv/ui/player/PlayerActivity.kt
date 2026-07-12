@@ -149,7 +149,9 @@ class PlayerActivity : AppCompatActivity() {
         playerView.player = HlsSeekForwardingPlayer(player) { prepareHlsSeek() }
         playerView.useController = true
         playerView.controllerAutoShow = false
-        playerView.controllerShowTimeoutMs = 3000
+        // 手机端：播放中控制栏自动隐藏；0 会导致进度条常驻且难关闭
+        playerView.controllerShowTimeoutMs = CONTROLLER_SHOW_TIMEOUT_MS
+        playerView.controllerHideOnTouch = true
         playerView.setShowPreviousButton(true)
         playerView.setShowNextButton(true)
         playerView.setControllerVisibilityListener(object : PlayerView.ControllerVisibilityListener {
@@ -179,6 +181,7 @@ class PlayerActivity : AppCompatActivity() {
         })
         bindEpisodeNavigationControls()
         bindTimeBarSeekPreparation()
+        bindControllerBlankAreaHide()
         playerView.hideController()
         setupSpeedPanel()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -322,6 +325,22 @@ class PlayerActivity : AppCompatActivity() {
                 }
             }
         )
+    }
+
+    /**
+     * Media3 样式控制栏有全屏 [exo_controls_background] 遮罩，会吞掉空白区域点击，
+     * 导致 hideOnTouch 无法把事件传到 PlayerView。给背景补上点击关闭。
+     */
+    private fun bindControllerBlankAreaHide() {
+        playerView.findViewById<View>(androidx.media3.ui.R.id.exo_controls_background)?.apply {
+            isClickable = true
+            isFocusable = false
+            setOnClickListener {
+                if (playerView.isControllerFullyVisible) {
+                    playerView.hideController()
+                }
+            }
+        }
     }
 
     private fun refreshEpisodeNavigationControls() {
@@ -517,6 +536,8 @@ class PlayerActivity : AppCompatActivity() {
         private const val SEEK_COMMIT_DELAY_MS = 650L
         private const val HISTORY_SAVE_INTERVAL_MS = 5_000L
         private const val H264_CONFIG_INJECTION_SEGMENT_BUDGET = 20
+        /** 控制栏显示超时；超时后自动收起进度条 */
+        private const val CONTROLLER_SHOW_TIMEOUT_MS = 3_000
         private const val PLAYBACK_USER_AGENT =
             "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
     }
